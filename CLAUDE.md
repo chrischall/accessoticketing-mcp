@@ -14,7 +14,7 @@ before changing anything that touches the wire.
 - `src/present.ts` — projections for tool output (and the reason barcodes never reach `textResult`).
 - `src/io.ts` — the file-output boundary, so hosted deployments (detected via `isHostedEnv`) never write to disk or report paths nobody can open. Hosted saves go through `deliverFile` to the blob store instead: one signed link per barcode (not a zip — each is opened alone, on a phone, at the gate).
 - `src/tools/tickets.ts` — the six tools (read-only, except `accesso_save_barcodes`, which writes PNGs locally or blob-store links when hosted).
-- `src/tools/hints.ts` — the `_meta.mint` context-group hints (group `family`; lookups and one write, nothing canonical — see the file's comment before marking a tool canonical). `tests/hints.test.ts` holds every served tool to the contract.
+- `src/tools/hints.ts` — the `_meta.mint` context-group hints (group `family`; lookups and one write, nothing canonical — see the file's comment before marking a tool canonical). `tests/hints.test.ts` holds every served tool to the contract (the `@chrischall/mcp-utils/test` kit) and pins the intent table.
 
 ## Things that will bite you
 
@@ -46,7 +46,8 @@ re-capture, sanitize the same way and re-run the leak scan before committing.
 ## Conventions
 
 TDD. 100% coverage thresholds, enforced in CI — cover defensive branches rather than
-adding `/* v8 ignore */`. Never hand-bump versions (release-please owns them).
+adding `/* v8 ignore */`. Versioning, packaging and publishing rules: `chrischall/workflows`
+`docs/fleet-conventions.md` (below).
 
 <!-- pr-workflow:v3 -->
 ## Pull requests & release notes

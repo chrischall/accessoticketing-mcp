@@ -56,7 +56,7 @@ export function registerTicketTools(server: McpServer, deps: ToolDeps): void {
     {
       description:
         'Read an accesso ticket link: the order number and every admission on it — product, participant, date, start time, barcode text, and the merchant instructions. Covers any accesso-powered venue (theme parks, camps, festivals). Needs no login; the emailed link is the credential.',
-      _meta: familyMeta('lookup', ORDER_ALIASES),
+      _meta: familyMeta('lookup', { aliases: ORDER_ALIASES }),
       annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: z.object({
         url: urlArg,
@@ -106,7 +106,7 @@ export function registerTicketTools(server: McpServer, deps: ToolDeps): void {
       description:
         'Save the scannable barcode images from an accesso order. Run locally, writes PNGs and returns their paths. Run remotely (hosted), returns the images inline by default, with a download link for any past the size cap; set inline to false for one expiring download link per barcode instead. Set inline to true to receive the images directly in any deployment.',
       // A write, but not a change to anything the person owns: `other`.
-      _meta: familyMeta('other', BARCODE_ALIASES),
+      _meta: familyMeta('other', { aliases: BARCODE_ALIASES }),
       // Not read-only: it creates files (on disk, or in the blob store behind a
       // link). Never destructive (it never overwrites — a taken name gets a
       // fresh one, a link a fresh key), and not idempotent (a repeat call
@@ -249,7 +249,7 @@ export function registerTicketTools(server: McpServer, deps: ToolDeps): void {
     {
       description:
         'Google Wallet save links for the tickets on an accesso order. Open one on a phone to add that ticket to Google Wallet. Not every merchant enables passes.',
-      _meta: familyMeta('lookup', WALLET_ALIASES),
+      _meta: familyMeta('lookup', { aliases: WALLET_ALIASES }),
       annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: z.object({ url: urlArg, indexes: indexesArg }),
     },

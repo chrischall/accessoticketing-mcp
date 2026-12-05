@@ -1,9 +1,8 @@
+import { mintMeta } from '@chrischall/mcp-utils/mint';
+
 /**
  * Context-group hints, published on each tool as `_meta.mint` (the mcp-host
- * context-groups contract). Inert data: a host that does not read them sees an
- * extra `_meta` key and nothing else. The shape is fixed by the host's
- * contract, so it is restated here rather than imported — this server takes no
- * dependency on mcp-host.
+ * context-groups contract, typed and built by `@chrischall/mcp-utils/mint`).
  *
  * Every tool here is in the `family` group. None is `canonical`: this server
  * reads ONE order behind an emailed link (a credential, passed per call or set
@@ -14,19 +13,7 @@
  * `aliases` are the words a person says (lowercase, at most 8, each at most 40
  * chars), never tool names.
  */
-export type MintIntent =
-  | 'whats-new' | 'whats-due' | 'whats-on' | 'lookup' | 'turn-on-off' | 'send' | 'change' | 'other';
-
-export interface MintHint {
-  domain: 'family';
-  intent: MintIntent;
-  aliases?: string[];
-}
-
-/** `_meta` for an accesso tool: every tool here is in the `family` group. */
-export function familyMeta(intent: MintIntent, aliases?: string[]): { mint: MintHint } {
-  return { mint: { domain: 'family', intent, ...(aliases ? { aliases } : {}) } };
-}
+export const familyMeta = mintMeta('family');
 
 /** What people call what is on an order. */
 export const ORDER_ALIASES = ['tickets', 'my tickets', 'ticket order', 'admission', 'park tickets', 'entry time'];

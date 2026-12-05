@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
-import { DiskFileIO, NoFileIO, defaultFileIO } from '../src/io.js';
+import { DiskFileIO, NoFileIO, defaultFileIO, type FileIO } from '../src/io.js';
 
 const bytes = Buffer.from([1, 2, 3]);
 
@@ -126,7 +126,7 @@ describe('DiskFileIO', () => {
 
 describe('NoFileIO', () => {
   it('declares that its paths are not real, so tools can inline instead', async () => {
-    const io = new NoFileIO();
+    const io: FileIO = new NoFileIO(); // called through the interface, as the tools do
     expect(io.persistsFiles).toBe(false);
     expect(io.outputDir).toBe('');
     expect(await io.write('a.png', bytes)).toBe('a.png');
