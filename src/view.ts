@@ -1,4 +1,4 @@
-import { resolveView, viewParam, type View } from '@chrischall/mcp-utils';
+import { createViewKit, resolveView } from '@chrischall/mcp-utils';
 
 /**
  * The rungs this server honours (`@chrischall/mcp-utils`' `view` vocabulary;
@@ -22,19 +22,24 @@ import { resolveView, viewParam, type View } from '@chrischall/mcp-utils';
  * viator-mcp, where the projection deliberately keeps a cover image). A
  * stripping helper wired in here would be a `view` value that changes nothing.
  *
- * No `raw` rung: `full` already returns every field we parsed.
+ * No `raw` rung: `full` already returns every field we parsed. No `brief`
+ * rung either: nothing here is a canonical what's-new/due/on read.
+ *
+ * Only the kit's `viewArg` is used — its `viewResponse` is the media-stripping
+ * helper the paragraph above rules out.
  */
 export const ACC_VIEWS = ['compact', 'full'] as const;
 
-const NOTE =
-  'compact returns the slim per-ticket projection — identity, participant, date, time; ' +
-  '"full" returns every field parsed from the order page.';
+const kit = createViewKit(ACC_VIEWS, {
+  note:
+    'compact returns the slim per-ticket projection — identity, participant, date, time; ' +
+    '"full" returns every field parsed from the order page.',
+});
 
 /** The `view` parameter every read tool in this server takes. */
-export const viewArg = (): ReturnType<typeof viewParam> => viewParam(ACC_VIEWS, { note: NOTE });
+export const viewArg = (): ReturnType<typeof kit.viewArg> => kit.viewArg();
 
 /** Is this call asking for the slim rung? Replaces the old `compact` boolean. */
 export function isCompact(view: string | undefined): boolean {
-  const rung: View = resolveView(view, ACC_VIEWS);
-  return rung === 'compact';
+  return resolveView(view, kit.views) === 'compact';
 }
