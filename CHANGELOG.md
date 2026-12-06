@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.2](https://github.com/chrischall/accessoticketing-mcp/compare/v1.2.1...v1.2.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#120](https://github.com/chrischall/accessoticketing-mcp/issues/120)) ([5e63d58](https://github.com/chrischall/accessoticketing-mcp/commit/5e63d586e86da94515dbb334f09afbadecbd0f17))
+* **deps:** Bump @chrischall/mcp-utils from 3.8.1 to 3.9.0 in the production-dependencies group ([#114](https://github.com/chrischall/accessoticketing-mcp/issues/114)) ([13450e7](https://github.com/chrischall/accessoticketing-mcp/commit/13450e73d94884154f39dad797d0431ff682449c))
+* **deps:** Bump cross-spawn from 7.0.6 to 7.1.2 in the security group across 1 directory ([#119](https://github.com/chrischall/accessoticketing-mcp/issues/119)) ([bd9e004](https://github.com/chrischall/accessoticketing-mcp/commit/bd9e004cf92ce64c1e637eae60c9811d670a4591))
+* **deps:** Bump the production-dependencies group with 2 updates ([#110](https://github.com/chrischall/accessoticketing-mcp/issues/110)) ([80500cb](https://github.com/chrischall/accessoticketing-mcp/commit/80500cbb15c1603543f13c944779918e10ad7e6d))
+* **deps:** Bump the production-dependencies group with 2 updates ([#121](https://github.com/chrischall/accessoticketing-mcp/issues/121)) ([adbe86c](https://github.com/chrischall/accessoticketing-mcp/commit/adbe86c987d397d825f4e0b4e44a5b398962937b))
+* **deps:** Bump the production-dependencies group with 3 updates ([#112](https://github.com/chrischall/accessoticketing-mcp/issues/112)) ([cf200e4](https://github.com/chrischall/accessoticketing-mcp/commit/cf200e4f38e2314319aa657d4ad435f9182b8ec3))
+* **deps:** Bump undici from 8.12.4 to 8.13.1 in the production-dependencies group ([#117](https://github.com/chrischall/accessoticketing-mcp/issues/117)) ([e1e0370](https://github.com/chrischall/accessoticketing-mcp/commit/e1e037094108aa15ad591cc04e4028f0b46d598e))
+
 ## [1.2.1](https://github.com/chrischall/accessoticketing-mcp/compare/v1.2.0...v1.2.1) (2026-11-07)
 
 
