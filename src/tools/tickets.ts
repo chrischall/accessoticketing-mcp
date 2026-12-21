@@ -292,7 +292,7 @@ export function registerTicketTools(server: McpServer, deps: ToolDeps): void {
     'accesso_resolve_link',
     {
       description:
-        'Turn an order-confirmation email\'s click-tracking link into the direct accesso ticket URL it wraps. Use when a link is not already an accessoticketing.com address.',
+        'Turn an order-confirmation email\'s click-tracking link into the direct accesso ticket URL it wraps. Use when a link is not already an accessoticketing.com address. Follows only known email click-tracking and link-shortener hosts.',
       _meta: familyMeta('lookup'),
       annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: z.object({

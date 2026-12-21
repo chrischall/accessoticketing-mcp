@@ -10,7 +10,10 @@ before changing anything that touches the wire.
 - `resolveLink` (in `src/client.ts`) is the one path that fetches non-accesso hosts. It rides
   `@chrischall/mcp-utils/netguard` `fetchPublic` (public-only pinned dispatcher, per-hop checks,
   one deadline) with `stopBefore` ending at the first accesso link; IP-literal and local names
-  are refused before any request. Tests inject an undici `MockAgent` via `trackerDispatcher`.
+  are refused before any request. Every hop before the accesso link must also be a known
+  click-tracking or link-shortener host (`KNOWN_TRACKER_HOSTS`, plus domains from
+  `ACCESSO_TRACKER_HOSTS`), checked in `stopBefore` before it is requested. Tests inject an undici
+  `MockAgent` via `trackerDispatcher` and set `ACCESSO_TRACKER_HOSTS` for their `track.example.com`.
 - `src/present.ts` — projections for tool output (and the reason barcodes never reach `textResult`).
 - `src/io.ts` — the file-output boundary, so hosted deployments (detected via `isHostedEnv`) never write to disk or report paths nobody can open. Hosted saves go through `deliverFile` to the blob store instead: one signed link per barcode (not a zip — each is opened alone, on a phone, at the gate).
 - `src/tools/tickets.ts` — the six tools (read-only, except `accesso_save_barcodes`, which writes PNGs locally or blob-store links when hosted).

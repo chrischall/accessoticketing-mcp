@@ -463,6 +463,7 @@ describe('accesso_get_wallet_passes', () => {
 
 describe('accesso_resolve_link', () => {
   it('unwraps a tracking link', async () => {
+    vi.stubEnv('ACCESSO_TRACKER_HOSTS', 'track.example.com');
     const h = await harness({
       trackerDispatcher: mockTracker({
         'https://track.example.com': { status: 302, headers: { location: TICKET_URL } },
@@ -473,6 +474,19 @@ describe('accesso_resolve_link', () => {
     );
     expect(out.url).toBe(TICKET_URL);
     expect(out.hops).toBe(1);
+    await h.close();
+  });
+
+  it('refuses a link through a host that is not a known tracker', async () => {
+    const { dispatcher, seen } = mockTracker({
+      'https://track.example.com': { status: 302, headers: { location: TICKET_URL } },
+    });
+    const h = await harness({ trackerDispatcher: dispatcher });
+    const res = await h.callTool('accesso_resolve_link', { url: 'https://track.example.com/a' });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toMatch(/track\.example\.com/);
+    expect(text(res)).toMatch(/ACCESSO_TRACKER_HOSTS/);
+    expect(seen).toEqual([]);
     await h.close();
   });
 });
