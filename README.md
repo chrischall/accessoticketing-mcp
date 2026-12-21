@@ -49,6 +49,7 @@ server starts fine without it and reports the missing link on first use.
 |---|---|---|
 | `ACCESSO_TICKET_URL` | no | Default ticket link, used when a tool is called without `url`. |
 | `ACCESSO_OUTPUT_DIR` | no | Where `accesso_save_barcodes` writes PNGs. Defaults to cwd, or `~/Downloads` when cwd is `/` (Claude Desktop). |
+| `ACCESSO_TRACKER_HOSTS` | no | Extra email click-tracking domains `accesso_resolve_link` may follow, comma-separated (e.g. `link.example.org`). Each matches the domain and its subdomains. Use it for a venue that sends through its own tracking domain; the built-in list covers the common email providers, link scanners and shorteners. |
 | `ACCESSO_NO_FILE_OUTPUT` | no | Set to `1` where the filesystem isn't the user's so barcodes return inline. Not needed on mcp-host: a hosted deployment (`MCP_DATA_DIR` / `MCP_BLOB_BASE_URL` set) is detected and never writes to disk. |
 
 ## Tools
@@ -59,7 +60,7 @@ server starts fine without it and reports the missing link on first use.
 | `accesso_get_ticket` | One admission in full, by `index`. |
 | `accesso_save_barcodes` | Locally, writes barcode PNGs and returns paths. Hosted, returns the images inline (with a download link for any past the size cap), or one expiring download link per barcode with `inline: false`. `inline: true` inlines anywhere. |
 | `accesso_get_wallet_passes` | Google Wallet save links for the tickets. |
-| `accesso_resolve_link` | Unwraps an email click-tracking link to the accesso URL it hides. |
+| `accesso_resolve_link` | Unwraps an email click-tracking link to the accesso URL it hides. Only follows known click-tracking and link-shortener hosts (`KNOWN_TRACKER_HOSTS` in `src/client.ts`, plus `ACCESSO_TRACKER_HOSTS`). |
 | `accesso_healthcheck` | Confirms reachability and whether a default link is configured. |
 
 Nothing here mutates an order. Every tool is read-only except `accesso_save_barcodes`, which writes PNG files to disk (never overwriting one) on a local install, or to the host's blob store behind a signed, expiring link when hosted, unless asked for inline images.

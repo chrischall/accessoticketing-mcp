@@ -155,8 +155,15 @@ export interface FetchDeps {
 
 const LOCAL_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa'];
 
+/**
+ * A refusal raised by resolveLink's own per-hop checks, already worded for
+ * the caller, so it passes through the error mapping untouched (fetchPublic
+ * raises McpToolErrors of its own, which are mapped).
+ */
+class TrackerRefusal extends McpToolError {}
+
 function refusePrivateHost(): never {
-  throw new McpToolError('Refusing to follow a link to a private, local or IP-address host.', {
+  throw new TrackerRefusal('Refusing to follow a link to a private, local or IP-address host.', {
     hint: 'accesso_resolve_link only follows public email click-tracking links.',
   });
 }
@@ -171,6 +178,97 @@ function assertTrackerHostShape(url: URL): void {
   const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
   if (isIP(host) !== 0) refusePrivateHost();
   if (!host.includes('.') || LOCAL_SUFFIXES.some((s) => host.endsWith(s))) refusePrivateHost();
+}
+
+/**
+ * A host `accesso_resolve_link` may pass through on the way to accesso:
+ * `domain` itself or any subdomain of it, unless `exact` (that name only).
+ * `path`, when set, is the only path allowed on it.
+ */
+export interface TrackerHost {
+  readonly domain: string;
+  readonly exact?: boolean;
+  readonly path?: string;
+}
+
+/**
+ * The email click-tracking and link-shortener hosts `accesso_resolve_link`
+ * follows. Every hop before the accesso link must be one of these (or a
+ * domain added through ACCESSO_TRACKER_HOSTS); anything else is refused
+ * before it is requested, so the tool cannot be pointed at arbitrary sites.
+ */
+export const KNOWN_TRACKER_HOSTS: readonly TrackerHost[] = [
+  { domain: 'sendgrid.net' }, // SendGrid click tracking (u<N>.ct.sendgrid.net/ls/click)
+  { domain: 'list-manage.com' }, // Mailchimp campaign click tracking (<dc>.list-manage.com/track/click)
+  { domain: 'mailchi.mp' }, // Mailchimp hosted campaign and landing-page links
+  { domain: 'mandrillapp.com' }, // Mandrill (Mailchimp Transactional) click tracking (/track/click)
+  { domain: 'exacttarget.com' }, // Salesforce Marketing Cloud click tracking (click.exacttarget.com)
+  { domain: 'exct.net' }, // Salesforce Marketing Cloud click tracking (cl.s<N>.exct.net)
+  { domain: 'awstrack.me' }, // Amazon SES click tracking (<id>.r.<region>.awstrack.me)
+  { domain: 'mailgun.org' }, // Mailgun click tracking (the host its tracking CNAMEs point at)
+  { domain: 'klclick.com' }, // Klaviyo shared click tracking (trk.klclick.com)
+  { domain: 'klclick1.com' }, // Klaviyo shared click tracking (trk.klclick1.com)
+  { domain: 'hubspotlinks.com' }, // HubSpot marketing email click tracking
+  { domain: 'links.iterable.com' }, // Iterable default link tracking (US data center)
+  { domain: 'links.eu.iterable.com' }, // Iterable default link tracking (EU data center)
+  { domain: 'rs6.net' }, // Constant Contact click tracking (r20.rs6.net/tn.jsp)
+  { domain: 'createsend1.com' }, // Campaign Monitor tracking links
+  { domain: 'cmail19.com' }, // Campaign Monitor click tracking (<name>.cmail19.com/t/...)
+  { domain: 'safelinks.protection.outlook.com' }, // Microsoft Defender Safe Links (<region>.safelinks...)
+  { domain: 'urldefense.com' }, // Proofpoint URL Defense (urldefense.com/v3/__...)
+  { domain: 'urldefense.proofpoint.com' }, // Proofpoint URL Defense, older v2 links
+  { domain: 'mimecast.com' }, // Mimecast URL Protect (protect-<region>.mimecast.com/s/...)
+  { domain: 'mimecastprotect.com' }, // Mimecast URL Protect, newer domain (url.<region>.m.mimecastprotect.com)
+  { domain: 'www.google.com', exact: true, path: '/url' }, // Google's link redirector (www.google.com/url?q=)
+  { domain: 'bit.ly' }, // Bitly link shortener
+  { domain: 't.co' }, // X (Twitter) link shortener
+  { domain: 'tinyurl.com' }, // TinyURL link shortener
+  { domain: 'ow.ly' }, // Hootsuite link shortener
+];
+
+const TRACKER_HOSTS_ENV = 'ACCESSO_TRACKER_HOSTS';
+
+const DOMAIN_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+const DOMAIN_NAME = new RegExp(`^(?=.{1,253}$)${DOMAIN_LABEL}(?:\\.${DOMAIN_LABEL})+$`);
+
+/**
+ * The extra tracker domains from ACCESSO_TRACKER_HOSTS: comma-separated,
+ * trimmed, lower-cased, one trailing dot dropped, empties skipped. Anything
+ * that is not a plain dotted domain name (a URL, a wildcard, an IP address, a
+ * single label) is reported back so the setting can be fixed.
+ */
+function readExtraTrackerHosts(): { hosts: TrackerHost[]; invalid: string[] } {
+  const raw = readEnvVar(TRACKER_HOSTS_ENV) ?? '';
+  const hosts: TrackerHost[] = [];
+  const invalid: string[] = [];
+  for (const part of raw.split(',')) {
+    const domain = part.trim().toLowerCase().replace(/\.$/, '');
+    if (domain === '') continue;
+    if (DOMAIN_NAME.test(domain) && isIP(domain) === 0) hosts.push({ domain });
+    else invalid.push(part.trim());
+  }
+  return { hosts, invalid };
+}
+
+/** True when `url` is on one of `hosts` (exact name or subdomain, and path if pinned). */
+function isKnownTrackerUrl(url: URL, hosts: readonly TrackerHost[]): boolean {
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  return hosts.some((h) => {
+    const onHost = host === h.domain || (!h.exact && host.endsWith(`.${h.domain}`));
+    return onHost && (h.path === undefined || url.pathname === h.path);
+  });
+}
+
+function refuseUnknownTracker(url: URL): never {
+  const host = url.hostname.replace(/\.$/, '');
+  throw new TrackerRefusal(
+    `Refusing to follow a link through ${host}: it is not a known email click-tracking or link-shortener host.`,
+    {
+      hint:
+        `If ${host} is the venue's own email tracking domain, add it (or its parent domain) to ` +
+        `${TRACKER_HOSTS_ENV}, a comma-separated list of extra domains, e.g. ${TRACKER_HOSTS_ENV}=link.example.org.`,
+    },
+  );
 }
 
 /** The URL refusal anywhere in an error's cause chain, if any. */
@@ -194,6 +292,10 @@ export class AccessoClient {
    * It only bites when a tool is called with no `url` argument either.
    */
   readonly #defaultUrl: string | null;
+  /** The built-in tracker hosts plus any from ACCESSO_TRACKER_HOSTS. */
+  readonly #trackerHosts: readonly TrackerHost[];
+  /** ACCESSO_TRACKER_HOSTS entries that are not domain names; refused at use. */
+  readonly #invalidTrackerHosts: readonly string[];
 
   constructor(deps: FetchDeps = {}) {
     this.#fetch = deps.fetch ?? globalThis.fetch.bind(globalThis);
@@ -201,6 +303,9 @@ export class AccessoClient {
     this.#trackerDispatcher = deps.trackerDispatcher;
     this.#timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.#defaultUrl = readEnvVar('ACCESSO_TICKET_URL') ?? null;
+    const extra = readExtraTrackerHosts();
+    this.#trackerHosts = [...KNOWN_TRACKER_HOSTS, ...extra.hosts];
+    this.#invalidTrackerHosts = extra.invalid;
   }
 
   /**
@@ -306,9 +411,19 @@ export class AccessoClient {
    * connect), redirects are followed by hand with each target checked before
    * it is requested, credentials are dropped across origins, and one deadline
    * covers the chain. `stopBefore` ends the walk at the first accesso link
-   * without requesting it, and refuses IP-literal/local hops up front.
+   * without requesting it, and refuses IP-literal/local hops up front. Every
+   * hop before the accesso link must also be a known click-tracking or
+   * link-shortener host ({@link KNOWN_TRACKER_HOSTS}, plus any domains in
+   * ACCESSO_TRACKER_HOSTS), checked before it is requested.
    */
   async resolveLink(url: string): Promise<{ url: string; hops: number }> {
+    if (this.#invalidTrackerHosts.length > 0) {
+      throw new McpToolError(
+        `${TRACKER_HOSTS_ENV} has entries that are not domain names: ${this.#invalidTrackerHosts.join(', ')}`,
+        { hint: `List plain domains, comma-separated, e.g. ${TRACKER_HOSTS_ENV}=link.example.org,example.com.` },
+      );
+    }
+    const trackerHosts = this.#trackerHosts;
     const signal = this.#signal();
     let result: { stopped: boolean; url: string; hops: number };
     try {
@@ -316,6 +431,7 @@ export class AccessoClient {
         stopBefore: (u) => {
           if (toAccessoHttps(u.href) !== null) return true;
           assertTrackerHostShape(u);
+          if (!isKnownTrackerUrl(u, trackerHosts)) refuseUnknownTracker(u);
           return false;
         },
         requireHttps: false,
@@ -330,7 +446,7 @@ export class AccessoClient {
         ...(this.#trackerDispatcher ? { dispatcher: this.#trackerDispatcher } : {}),
       });
     } catch (cause) {
-      if (cause instanceof McpToolError && /private, local or IP-address/.test(cause.message)) throw cause;
+      if (cause instanceof TrackerRefusal) throw cause;
       const refused = urlRefusal(cause);
       if (refused?.reason === 'scheme' || refused?.reason === 'invalid') {
         throw new McpToolError('Link redirected to a non-HTTP scheme; refusing to follow.');

@@ -33,7 +33,8 @@
       "env": {
         "ACCESSO_TICKET_URL": "${user_config.ticket_url}",
         "ACCESSO_OUTPUT_DIR": "${user_config.output_dir}",
-        "ACCESSO_NO_FILE_OUTPUT": "${user_config.no_file_output}"
+        "ACCESSO_NO_FILE_OUTPUT": "${user_config.no_file_output}",
+        "ACCESSO_TRACKER_HOSTS": "${user_config.tracker_hosts}"
       }
     }
   },
@@ -83,6 +84,12 @@
       "description": "Set where the filesystem isn't the user's (a hosted deployment) so barcodes return inline.",
       "required": false,
       "default": false
+    },
+    "tracker_hosts": {
+      "type": "string",
+      "title": "Extra tracking-link domains",
+      "description": "Optional. Comma-separated email click-tracking domains the link resolver may follow (each matches its subdomains too), for a venue that sends through its own tracking domain, e.g. link.example.org.",
+      "required": false
     }
   },
   "compatibility": {

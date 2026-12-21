@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockAgent } from 'undici';
 import { McpToolError, withCallSignal } from '@chrischall/mcp-utils';
-import { AccessoClient, isAccessoUrl, redactUrl } from '../src/client.js';
+import { AccessoClient, KNOWN_TRACKER_HOSTS, isAccessoUrl, redactUrl } from '../src/client.js';
 import * as lib from '../src/lib.js';
 import { ORDER_HTML, EXPIRED_HTML, HOST, TICKET_URL, fakeFetch, mockTracker } from './helpers.js';
 
@@ -266,6 +266,11 @@ describe('resolveLink', () => {
   // Tracker hops go through mcp-utils netguard fetchPublic (fleet-audit#1203);
   // tests hand it an undici MockAgent through the trackerDispatcher seam.
   const TRACK = 'https://track.example.com';
+  // track.example.com stands in for a venue's own tracking domain, allowed
+  // through ACCESSO_TRACKER_HOSTS like a real deployment would.
+  beforeEach(() => {
+    vi.stubEnv('ACCESSO_TRACKER_HOSTS', 'track.example.com');
+  });
 
   it('returns an accesso URL unchanged, without a request', async () => {
     const { dispatcher, seen } = mockTracker({});
@@ -374,6 +379,124 @@ describe('resolveLink', () => {
   });
 });
 
+describe('resolveLink tracker-host allowlist', () => {
+  const EVIL = 'https://evil.example.net';
+
+  beforeEach(() => {
+    vi.stubEnv('ACCESSO_TRACKER_HOSTS', '');
+  });
+
+  it('refuses a first host that is not a known tracker, without requesting it', async () => {
+    const { dispatcher, seen } = mockTracker({ [EVIL]: { status: 302, headers: { location: TICKET_URL } } });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    const err = await c.resolveLink(`${EVIL}/a`).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(McpToolError);
+    expect(String(err)).toMatch(/evil\.example\.net/);
+    expect(String(err)).toMatch(/not a known email click-tracking or link-shortener host/i);
+    expect((err as McpToolError).hint).toMatch(/ACCESSO_TRACKER_HOSTS/);
+    expect(seen).toEqual([]);
+  });
+
+  it('follows a listed tracker host', async () => {
+    const { dispatcher, seen } = mockTracker({
+      'https://sendgrid.net': { status: 302, headers: { location: TICKET_URL } },
+    });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    expect(await c.resolveLink('https://sendgrid.net/ls/click?upn=x')).toEqual({ url: TICKET_URL, hops: 1 });
+    expect(seen).toEqual(['https://sendgrid.net/ls/click?upn=x']);
+  });
+
+  it('follows a subdomain of a listed tracker host', async () => {
+    const { dispatcher } = mockTracker({
+      'https://u123.ct.sendgrid.net': { status: 302, headers: { location: 'https://bit.ly/x' } },
+      'https://bit.ly': { status: 301, headers: { location: TICKET_URL } },
+    });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    expect(await c.resolveLink('https://u123.ct.sendgrid.net/ls/click?upn=x')).toEqual({ url: TICKET_URL, hops: 2 });
+  });
+
+  it.each(['https://evilsendgrid.net', 'https://sendgrid.net.evil.com', 'https://xbit.ly'])(
+    'refuses the lookalike %s',
+    async (origin) => {
+      const { dispatcher, seen } = mockTracker({ [origin]: { status: 302, headers: { location: TICKET_URL } } });
+      const c = new AccessoClient({ trackerDispatcher: dispatcher });
+      await expect(c.resolveLink(`${origin}/a`)).rejects.toThrow(/not a known email click-tracking/i);
+      expect(seen).toEqual([]);
+    },
+  );
+
+  it('refuses a redirect to a host that is not a known tracker, before requesting it', async () => {
+    const { dispatcher, seen } = mockTracker({
+      'https://sendgrid.net': { status: 302, headers: { location: `${EVIL}/next` } },
+      [EVIL]: { status: 302, headers: { location: TICKET_URL } },
+    });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    await expect(c.resolveLink('https://sendgrid.net/a')).rejects.toThrow(/evil\.example\.net/);
+    expect(seen).toEqual(['https://sendgrid.net/a']);
+  });
+
+  it("allows Google's redirector only on www.google.com/url", async () => {
+    const { dispatcher, seen } = mockTracker({
+      'https://www.google.com': { status: 302, headers: { location: TICKET_URL } },
+      'https://maps.google.com': { status: 302, headers: { location: TICKET_URL } },
+    });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    expect(await c.resolveLink('https://www.google.com/url?q=x')).toEqual({ url: TICKET_URL, hops: 1 });
+    await expect(c.resolveLink('https://www.google.com/search?q=x')).rejects.toThrow(/not a known/i);
+    await expect(c.resolveLink('https://maps.google.com/url?q=x')).rejects.toThrow(/not a known/i);
+    await expect(c.resolveLink('https://google.com/url?q=x')).rejects.toThrow(/not a known/i);
+    expect(seen).toEqual(['https://www.google.com/url?q=x']);
+  });
+
+  it('extends the list with ACCESSO_TRACKER_HOSTS (trimmed, any case, exact or subdomain)', async () => {
+    vi.stubEnv('ACCESSO_TRACKER_HOSTS', ' Example.ORG , whitewater.org.,');
+    const { dispatcher } = mockTracker({
+      'https://link.whitewater.org': { status: 302, headers: { location: 'https://example.org/b' } },
+      'https://example.org': { status: 302, headers: { location: TICKET_URL } },
+    });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    expect(await c.resolveLink('https://link.whitewater.org/a')).toEqual({ url: TICKET_URL, hops: 2 });
+  });
+
+  it('treats a trailing dot on the link host like the bare name', async () => {
+    vi.stubEnv('ACCESSO_TRACKER_HOSTS', 'whitewater.org');
+    const { dispatcher } = mockTracker({
+      'https://link.whitewater.org.': { status: 302, headers: { location: TICKET_URL } },
+    });
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    expect(await c.resolveLink('https://link.whitewater.org./a')).toEqual({ url: TICKET_URL, hops: 1 });
+  });
+
+  it.each(['http://example.org', '10.0.0.1', 'localhost', 'exa mple.org', '*.example.org', 'example..org'])(
+    'refuses an invalid ACCESSO_TRACKER_HOSTS entry (%s) without requesting anything',
+    async (entry) => {
+      vi.stubEnv('ACCESSO_TRACKER_HOSTS', `sendgrid.net,${entry}`);
+      const { dispatcher, seen } = mockTracker({
+        'https://sendgrid.net': { status: 302, headers: { location: TICKET_URL } },
+      });
+      const c = new AccessoClient({ trackerDispatcher: dispatcher });
+      const err = await c.resolveLink('https://sendgrid.net/a').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(McpToolError);
+      expect(String(err)).toMatch(/ACCESSO_TRACKER_HOSTS/);
+      expect(seen).toEqual([]);
+    },
+  );
+
+  it('still returns an accesso link with no tracker hosts configured', async () => {
+    const { dispatcher, seen } = mockTracker({});
+    const c = new AccessoClient({ trackerDispatcher: dispatcher });
+    expect(await c.resolveLink(TICKET_URL)).toEqual({ url: TICKET_URL, hops: 0 });
+    expect(seen).toEqual([]);
+  });
+
+  it('keeps the built-in list to lower-case domain names', () => {
+    expect(KNOWN_TRACKER_HOSTS.length).toBeGreaterThan(10);
+    for (const entry of KNOWN_TRACKER_HOSTS) {
+      expect(entry.domain).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+    }
+  });
+});
+
 describe('getWalletSaveUrl', () => {
   const wallet = `${HOST}/google-wallet/v1/accesso155/A1:TOK/900001`;
 
@@ -453,6 +576,7 @@ describe('timeouts and cancellation', () => {
   });
 
   it('gives up on a stalled click-tracker after the timeout', async () => {
+    vi.stubEnv('ACCESSO_TRACKER_HOSTS', 'track.example.com');
     const agent = new MockAgent();
     agent.disableNetConnect();
     agent
