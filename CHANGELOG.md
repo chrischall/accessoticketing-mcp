@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.3](https://github.com/chrischall/accessoticketing-mcp/compare/v1.2.2...v1.2.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#128](https://github.com/chrischall/accessoticketing-mcp/issues/128)) ([e370117](https://github.com/chrischall/accessoticketing-mcp/commit/e370117e5d0880a69affdd32d78ff3205644eb4b))
+* **deps:** bump the MCP SDK to 2.6.0 ([#129](https://github.com/chrischall/accessoticketing-mcp/issues/129)) ([576b2a9](https://github.com/chrischall/accessoticketing-mcp/commit/576b2a92733231ae18402cebc3ee7eb8cbe9d5d8))
+* **resolve-link:** only follow known email-tracking and shortener hosts ([#125](https://github.com/chrischall/accessoticketing-mcp/issues/125)) ([f23abe0](https://github.com/chrischall/accessoticketing-mcp/commit/f23abe0375eec8f58e74cab35467be23bac6ff89))
+
 ## [1.2.2](https://github.com/chrischall/accessoticketing-mcp/compare/v1.2.1...v1.2.2) (2026-12-20)
 
 
