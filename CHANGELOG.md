@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.4](https://github.com/chrischall/accessoticketing-mcp/compare/v1.2.3...v1.2.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 ([#133](https://github.com/chrischall/accessoticketing-mcp/issues/133)) ([e487975](https://github.com/chrischall/accessoticketing-mcp/commit/e487975da38ce95a389a085b894bad04691eb082))
+* **deps:** Bump node-html-parser from 9.0.22 to 9.0.23 in the production-dependencies group ([#131](https://github.com/chrischall/accessoticketing-mcp/issues/131)) ([2990d94](https://github.com/chrischall/accessoticketing-mcp/commit/2990d9494bcf904f363412be0e54ba247657e2fb))
+
 ## [1.2.3](https://github.com/chrischall/accessoticketing-mcp/compare/v1.2.2...v1.2.3) (2026-12-23)
 
 
